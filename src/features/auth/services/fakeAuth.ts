@@ -1,47 +1,63 @@
 import type { User, UserRecord, LoginCredentials, RegisterCredentials } from '../types/auth.types';
 
-// Simulasi database pengguna
-const fakeUser: UserRecord[] = [
-  {
-    id: '1',
-    username: 'john_doe',
-    email: 'john_doe@fakemail.com',
-    password: 'password123',
-  },
-]
-export const login = async (credentials: LoginCredentials): Promise<User> => {
-  const user = fakeUser.find(
-    (user) =>
-      user.username === credentials.username &&
-      user.password === credentials.password
-  );
 
-  if (!user) {
-    throw new Error('Invalid username or password');
-  }
+const DB_KEY = 'fake_user_db';
+const DELAY = 100 //simulasi network latency
 
-  return user;
+
+const getListDataUserDB = () : UserRecord[] => {
+  const raw = localStorage.getItem(DB_KEY)
+  return raw ? JSON.parse(raw) : []
+
 }
 
-export const register = async (credentials: RegisterCredentials): Promise<User> => {
-  const existingUser = fakeUser.find(
-    (user) =>
-      user.username === credentials.username ||
-      user.email === credentials.email
-  );
+//save users to local storage
+ const saveUserDB = (users: UserRecord[]) => {
+    localStorage.setItem(DB_KEY, JSON.stringify(users))
+}
 
-  if (existingUser) {
+const delay =  <T>(value: T) : Promise<T> => {
+  return new Promise((resolve) => setTimeout(() => resolve(value), DELAY))
+
+}
+
+
+export const login = async (payload: LoginCredentials): Promise<User> => {
+  //retrieve data user from DB
+  const users = getListDataUserDB()
+
+  const foundUser = users.find(user => user.email === payload.email && user.password === payload.password)
+  await delay(null)
+
+  if (!foundUser) {
+    throw new Error('Invalid email or password');
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const {password, ...safeUser} = foundUser
+
+  return safeUser;
+}
+
+export const register = async (payload: RegisterCredentials): Promise<User> => {
+  //retrieve data user
+  const users = getListDataUserDB()
+
+  const isUserExsist = users.find(user => user.email === payload.email)
+
+  if (isUserExsist) {
+    await delay(null)
     throw new Error('Username or email already exists');
   }
 
   const newUser: UserRecord = {
-    id: (fakeUser.length + 1).toString(),
-    username: credentials.username,
-    email: credentials.email,
-    password: credentials.password,
+    id: crypto.randomUUID(),
+    username: payload.username,
+    email: payload.email,
+    password: payload.password, // ⚠️ hanya untuk simulasi, JANGAN pernah begini di real app
   };
 
-  fakeUser.push(newUser);
+  saveUserDB([...users, newUser])
 
   return newUser;
 }
